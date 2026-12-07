@@ -227,7 +227,7 @@
   </div>
 
   <script>
-    const URL_APPS_SCRIPT = "TU_NUEVA_URL_EXEC_AQUI";
+    const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwbi3tOVLdtwWi28eQCd1oRbZLdpZgJsiqs3kswX0cLmf9hZHKXhXdqml1mKJ4xk93N/exec";
     const URL_WORKER_SUPABASE = "TU_URL_WORKER_SUPABASE";
 
     const form = document.getElementById("formRegistro");
@@ -372,7 +372,7 @@
     }
 
     async function enviarAEndpoint(url, payload) {
-      if (!url || url.startsWith("TU_URL_") || url.startsWith("TU_NUEVA_URL_")) {
+      if (!url || url.startsWith("TU_URL_")) {
         throw new Error("URL no configurada.");
       }
       const resp = await fetch(url, {
