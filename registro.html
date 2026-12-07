@@ -1,1 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Registro de Participante</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #ffd400;
+      color: #111111;
+      font-family: Arial, sans-serif;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+    }
+    .tarjeta {
+      width: 100%;
+      max-width: 390px;
+      background-color: #ffffff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    }
+    .cabecera-promo {
+      background-color: #111111;
+      color: #ffffff;
+      text-align: center;
+      padding: 18px 16px 20px;
+    }
+    .marca-badge {
+      display: inline-block;
+      background-color: #ffdf00;
+      color: #111111;
+      font-weight: 900;
+      font-size: 0.95rem;
+      letter-spacing: 0.5px;
+      padding: 4px 12px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .titulo-promo {
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #ffffff;
+    }
+    .cajon-premio {
+      margin-top: 10px;
+      background-color: #222222;
+      border: 1px solid #3a3a3a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #ffdf00;
+      font-weight: 800;
+      font-size: 0.95rem;
+      line-height: 1.3;
+    }
+    .cuerpo-form {
+      padding: 18px 16px 14px;
+    }
+    .campo {
+      margin-bottom: 14px;
+    }
+    label.etiqueta {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #222222;
+      margin-bottom: 6px;
+    }
+    input[type="text"],
+    input[type="tel"] {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 9px;
+      border: 1px solid #d4d4d4;
+      background-color: #fafafa;
+      color: #111111;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus,
+    input[type="tel"]:focus {
+      border-color: #111111;
+      background-color: #ffffff;
+    }
+    .caja-aviso {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #fff099 0%, #ffe066 100%);
+      border: 1px solid #f5d142;
+      color: #111111;
+      margin-top: 4px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    }
+    .pin-ubicacion {
+      font-size: 0.95rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .texto-aviso {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .titulo-aviso {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #111111;
+      line-height: 1.2;
+    }
+    .subtitulo-aviso {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #1a1a1a;
+      line-height: 1.2;
+      letter-spacing: 0.1px;
+    }
+    .btn-enviar {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 9px;
+      background-color: #111111;
+      color: #ffdf00;
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+    }
+    .btn-enviar:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+    .estado-envio {
+      margin-top: 12px;
+      min-height: 22px;
+      text-align: center;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .estado-envio.cargando {
+      color: #333333;
+    }
+    .estado-envio.ok {
+      color: #15803d;
+    }
+    .estado-envio.error {
+      color: #b91c1c;
+    }
+    .pie-beneficios {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid #eeeeee;
+      background-color: #fcfcfc;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #222222;
+    }
+  </style>
+</head>
+<body>
+  <div class="tarjeta">
+    <div class="cabecera-promo">
+      <div class="marca-badge">ECUABET</div>
+      <div class="titulo-promo">REGÍSTRATE YA<br />Y OBTÉN</div>
+      <div class="cajon-premio">🎁 $15 DÓLARES<br />Y 200 GIROS GRATIS</div>
+    </div>
+    <div class="cuerpo-form">
+      <form id="formRegistro" novalidate>
+        <div class="campo">
+          <label class="etiqueta" for="nombres">Nombre completo</label>
+          <input
+            type="text"
+            id="nombres"
+            name="nombres"
+            placeholder="Nombre completo"
+            required
+          />
+        </div>
+        <div class="campo">
+          <label class="etiqueta" for="celular">Número de teléfono - 10 dígitos</label>
+          <input
+            type="tel"
+            id="celular"
+            name="celular"
+            placeholder="Número de teléfono - 10 dígitos"
+            inputmode="numeric"
+            maxlength="10"
+            pattern="[0-9]{10}"
+            required
+          />
+        </div>
+        <div class="caja-aviso">
+          <span class="pin-ubicacion">📌</span>
+          <div class="texto-aviso">
+            <div class="titulo-aviso">Información del registro</div>
+            <div class="subtitulo-aviso">INGRESA TUS DATOS Y GANA!!!!</div>
+          </div>
+        </div>
+        <button type="submit" id="btnEnviar" class="btn-enviar">REGISTRARME →</button>
+        <div id="mensaje" class="estado-envio"></div>
+      </form>
+    </div>
+    <div class="pie-beneficios">
+      <div>🔒 SEGURO</div>
+      <div>⚡ RÁPIDO</div>
+      <div>📱 DESDE TU MÓVIL</div>
+    </div>
+  </div>
 
+  <script>
+    const URL_APPS_SCRIPT = "TU_NUEVA_URL_EXEC_AQUI";
+    const URL_WORKER_SUPABASE = "TU_URL_WORKER_SUPABASE";
+
+    const form = document.getElementById("formRegistro");
+    const inputNombres = document.getElementById("nombres");
+    const inputCelular = document.getElementById("celular");
+    const btnEnviar = document.getElementById("btnEnviar");
+    const mensajeEl = document.getElementById("mensaje");
+
+    let ubiCache = {
+      ubicacion: "",
+      origen: "NO DISPONIBLE",
+      promesa: null
+    };
+
+    function mostrarMensaje(texto, tipo) {
+      mensajeEl.textContent = texto;
+      mensajeEl.className = "estado-envio " + (tipo || "");
+    }
+
+    function esCelular() {
+      const ua = navigator.userAgent || "";
+      return /iphone|ipad|ipod|android|mobile/i.test(ua);
+    }
+
+    function obtenerIdDispositivo() {
+      const clave = "ecuabet_device_id_v1";
+      try {
+        let existente = localStorage.getItem(clave);
+        if (existente && existente.length >= 8) {
+          return existente;
+        }
+        const alea = Math.random().toString(36).substring(2, 8).toUpperCase() +
+                     Date.now().toString(36).slice(-4).toUpperCase();
+        const nuevoId = "DEV-" + alea;
+        localStorage.setItem(clave, nuevoId);
+        return nuevoId;
+      } catch (_) {
+        return "DEV-MEM-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      }
+    }
+
+    function obtenerPlataforma() {
+      const ua = navigator.userAgent || "";
+      let so = "Otro";
+      if (/iphone|ipad|ipod/i.test(ua)) so = "iPhone/iOS";
+      else if (/android/i.test(ua)) so = "Android";
+      else if (/windows/i.test(ua)) so = "Windows";
+      else if (/macintosh|mac os x/i.test(ua)) so = "Mac";
+
+      let app = "Navegador";
+      if (/whatsapp/i.test(ua)) app = "WhatsApp";
+      else if (/instagram/i.test(ua)) app = "Instagram";
+      else if (/fbav|fban/i.test(ua)) app = "Facebook";
+      else if (/crios|chrome/i.test(ua) && !/edg/i.test(ua)) app = "Chrome";
+      else if (/safari/i.test(ua) && !/chrome|crios/i.test(ua)) app = "Safari";
+      else if (/fxios|firefox/i.test(ua)) app = "Firefox";
+
+      return so + " / " + app;
+    }
+
+    function formatearCoordsExactas(lat, lng) {
+      const nLat = Number(lat);
+      const nLng = Number(lng);
+      if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return "";
+      if (Math.abs(nLat) > 90 || Math.abs(nLng) > 180) return "";
+      return String(lat) + ", " + String(lng);
+    }
+
+    function pedirPosicion(altaPrecision, timeoutMs, maxAgeMs) {
+      return new Promise((resolve) => {
+        if (!("geolocation" in navigator)) {
+          resolve("");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const coords = pos && pos.coords ? pos.coords : {};
+            resolve(formatearCoordsExactas(coords.latitude, coords.longitude));
+          },
+          () => {
+            resolve("");
+          },
+          {
+            enableHighAccuracy: altaPrecision,
+            timeout: timeoutMs,
+            maximumAge: maxAgeMs
+          }
+        );
+      });
+    }
+
+    async function capturarUbicacionCelular(forzarRefresco) {
+      if (!forzarRefresco && ubiCache.ubicacion && ubiCache.origen === "GPS") {
+        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
+      }
+      let coords = await pedirPosicion(true, 9000, 60000);
+      if (!coords) {
+        coords = await pedirPosicion(false, 5000, 300000);
+      }
+      if (coords) {
+        ubiCache.ubicacion = coords;
+        ubiCache.origen = "GPS";
+        return { ubicacion: coords, origen: "GPS" };
+      }
+      return {
+        ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
+        origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
+      };
+    }
+
+    async function capturarUbicacionLaptop(forzarRefresco) {
+      if (!forzarRefresco && ubiCache.ubicacion && ubiCache.origen === "GPS") {
+        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
+      }
+      let coords = await pedirPosicion(false, 7000, 600000);
+      if (!coords) {
+        coords = await pedirPosicion(true, 6000, 600000);
+      }
+      if (coords) {
+        ubiCache.ubicacion = coords;
+        ubiCache.origen = "GPS";
+        return { ubicacion: coords, origen: "GPS" };
+      }
+      return {
+        ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
+        origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
+      };
+    }
+
+    function capturarUbicacionReal(forzarRefresco = false) {
+      if (ubiCache.promesa) return ubiCache.promesa;
+
+      ubiCache.promesa = (async () => {
+        const resultado = esCelular()
+          ? await capturarUbicacionCelular(forzarRefresco)
+          : await capturarUbicacionLaptop(forzarRefresco);
+        ubiCache.promesa = null;
+        return resultado;
+      })();
+
+      return ubiCache.promesa;
+    }
+
+    async function enviarAEndpoint(url, payload) {
+      if (!url || url.startsWith("TU_URL_") || url.startsWith("TU_NUEVA_URL_")) {
+        throw new Error("URL no configurada.");
+      }
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8"
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) {
+        throw new Error("HTTP " + resp.status);
+      }
+      const texto = await resp.text();
+      try {
+        const data = JSON.parse(texto);
+        if (data && data.ok === false) {
+          throw new Error(data.error || "Error en destino.");
+        }
+      } catch (e) {
+        if (e.message && e.message.startsWith("Error en destino.")) throw e;
+      }
+      return true;
+    }
+
+    const ID_DISPOSITIVO = obtenerIdDispositivo();
+    const PLATAFORMA_ACTUAL = obtenerPlataforma();
+
+    window.addEventListener("DOMContentLoaded", () => {
+      capturarUbicacionReal(false);
+    });
+
+    inputCelular.addEventListener("input", () => {
+      const soloDigitos = inputCelular.value.replace(/\D/g, "").slice(0, 10);
+      if (inputCelular.value !== soloDigitos) {
+        inputCelular.value = soloDigitos;
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      mostrarMensaje("", "");
+
+      const nombresLimpios = inputNombres.value.trim().replace(/\s+/g, " ");
+      if (nombresLimpios.length < 3) {
+        mostrarMensaje("Ingresa tus nombres y apellidos.", "error");
+        inputNombres.focus();
+        return;
+      }
+
+      const celularLimpio = inputCelular.value.replace(/\D/g, "");
+      if (celularLimpio.length !== 10) {
+        mostrarMensaje("Ingresa un número telefónico de 10 dígitos.", "error");
+        inputCelular.focus();
+        return;
+      }
+
+      btnEnviar.disabled = true;
+      btnEnviar.textContent = "REGISTRANDO...";
+      mostrarMensaje("Procesando registro...", "cargando");
+
+      const topeMs = esCelular() ? 6000 : 4000;
+      const ubi = await Promise.race([
+        capturarUbicacionReal(true),
+        new Promise((resolve) => setTimeout(() => {
+          resolve({
+            ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
+            origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
+          });
+        }, topeMs))
+      ]);
+
+      const payload = {
+        nombres: nombresLimpios,
+        celular: celularLimpio,
+        idDispositivo: ID_DISPOSITIVO,
+        ubicacion: ubi.ubicacion,
+        origenUbicacion: ubi.origen,
+        plataforma: PLATAFORMA_ACTUAL
+      };
+
+      const envios = [enviarAEndpoint(URL_APPS_SCRIPT, payload)];
+      if (URL_WORKER_SUPABASE && !URL_WORKER_SUPABASE.startsWith("TU_URL_")) {
+        envios.push(enviarAEndpoint(URL_WORKER_SUPABASE, payload));
+      }
+
+      const resultados = await Promise.allSettled(envios);
+      const algunoExitoso = resultados.some((r) => r.status === "fulfilled");
+
+      btnEnviar.disabled = false;
+      btnEnviar.textContent = "REGISTRARME →";
+
+      if (algunoExitoso) {
+        mostrarMensaje("✓ Registro realizado correctamente.", "ok");
+        form.reset();
+      } else {
+        mostrarMensaje("Ocurrió un error al registrar. Intenta de nuevo.", "error");
+      }
+    });
+  </script>
+</body>
+</html>
