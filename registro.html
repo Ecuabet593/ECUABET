@@ -228,7 +228,6 @@
 
   <script>
     const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbwsVbgORaT39_uDlTrA1lSf4OPBpR8H6FE_R07Jakrq7S2lneIyLqY5b8dd6puTue1k/exec";
-    const URL_WORKER_SUPABASE = "TU_URL_WORKER_SUPABASE";
 
     const form = document.getElementById("formRegistro");
     const inputNombres = document.getElementById("nombres");
@@ -371,11 +370,8 @@
       return ubiCache.promesa;
     }
 
-    async function enviarAEndpoint(url, payload) {
-      if (!url || url.startsWith("TU_URL_")) {
-        throw new Error("URL no configurada.");
-      }
-      const resp = await fetch(url, {
+    async function enviarAppsScript(payload) {
+      const resp = await fetch(URL_APPS_SCRIPT, {
         method: "POST",
         headers: {
           "Content-Type": "text/plain;charset=utf-8"
@@ -389,10 +385,12 @@
       try {
         const data = JSON.parse(texto);
         if (data && data.ok === false) {
-          throw new Error(data.error || "Error en destino.");
+          throw new Error(data.error || "No se pudo guardar el registro.");
         }
-      } catch (e) {
-        if (e.message && e.message.startsWith("Error en destino.")) throw e;
+      } catch (err) {
+        if (err && err.message && err.message.startsWith("No se pudo guardar")) {
+          throw err;
+        }
       }
       return true;
     }
@@ -453,22 +451,16 @@
         plataforma: PLATAFORMA_ACTUAL
       };
 
-      const envios = [enviarAEndpoint(URL_APPS_SCRIPT, payload)];
-      if (URL_WORKER_SUPABASE && !URL_WORKER_SUPABASE.startsWith("TU_URL_")) {
-        envios.push(enviarAEndpoint(URL_WORKER_SUPABASE, payload));
-      }
-
-      const resultados = await Promise.allSettled(envios);
-      const algunoExitoso = resultados.some((r) => r.status === "fulfilled");
-
-      btnEnviar.disabled = false;
-      btnEnviar.textContent = "REGISTRARME →";
-
-      if (algunoExitoso) {
+      try {
+        await enviarAppsScript(payload);
+        btnEnviar.disabled = false;
+        btnEnviar.textContent = "REGISTRARME →";
         mostrarMensaje("✓ Registro realizado correctamente.", "ok");
         form.reset();
-      } else {
-        mostrarMensaje("Ocurrió un error al registrar. Intenta de nuevo.", "error");
+      } catch (err) {
+        btnEnviar.disabled = false;
+        btnEnviar.textContent = "REGISTRARME →";
+        mostrarMensaje((err && err.message) || "Ocurrió un error al registrar.", "error");
       }
     });
   </script>
