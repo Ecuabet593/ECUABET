@@ -296,6 +296,16 @@
       return String(lat) + ", " + String(lng);
     }
 
+    async function estadoPermisoGeolocalizacion() {
+      try {
+        if (navigator.permissions && typeof navigator.permissions.query === "function") {
+          const status = await navigator.permissions.query({ name: "geolocation" });
+          return status && status.state ? status.state : "prompt";
+        }
+      } catch (_) {}
+      return "prompt";
+    }
+
     function guardarCacheGPS(coords) {
       if (!coords) return;
       ubiCache.ubicacion = coords;
@@ -327,17 +337,40 @@
     }
 
     function capturarSegundoPlano(forzarRefresco = false) {
-      if (ubiCache.promesa && !forzarRefresco) return ubiCache.promesa;
+      if (ubiCache.promesa) return ubiCache.promesa;
+
+      const tieneCacheValida =
+        ubiCache.ubicacion &&
+        ubiCache.origen === "GPS" &&
+        Date.now() - ubiCache.timestamp < 180000;
+
+      if (tieneCacheValida && !forzarRefresco) {
+        return Promise.resolve({ ubicacion: ubiCache.ubicacion, origen: "GPS" });
+      }
 
       ubiCache.promesa = (async () => {
         try {
-          let coords = await pedirPosicionGPS(false, 5000, 300000);
-          if (coords) {
-            guardarCacheGPS(coords);
+          const permState = await estadoPermisoGeolocalizacion();
+          if (permState === "denied") {
+            ubiCache.ubicacion = "";
+            ubiCache.origen = "NO DISPONIBLE";
+            return { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" };
           }
 
-          if (!ubiCache.ubicacion || forzarRefresco) {
-            const coordsAlta = await pedirPosicionGPS(true, esCelular() ? 9000 : 7000, 60000);
+          const coords = await pedirPosicionGPS(
+            false,
+            esCelular() ? 6000 : 5000,
+            180000
+          );
+
+          if (coords) {
+            guardarCacheGPS(coords);
+          } else if (!ubiCache.ubicacion) {
+            const coordsAlta = await pedirPosicionGPS(
+              true,
+              esCelular() ? 8000 : 6000,
+              60000
+            );
             if (coordsAlta) {
               guardarCacheGPS(coordsAlta);
             }
@@ -355,14 +388,18 @@
     }
 
     async function obtenerUbicacionListaParaEnvio() {
-      if (ubiCache.ubicacion && ubiCache.origen === "GPS") {
-        capturarSegundoPlano(true);
+      const tieneCacheValida =
+        ubiCache.ubicacion &&
+        ubiCache.origen === "GPS" &&
+        Date.now() - ubiCache.timestamp < 180000;
+
+      if (tieneCacheValida) {
         return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
       }
 
-      const topeMs = esCelular() ? 7000 : 4500;
+      const topeMs = esCelular() ? 6500 : 4500;
       return await Promise.race([
-        capturarSegundoPlano(true),
+        capturarSegundoPlano(false),
         new Promise((resolve) => {
           setTimeout(() => {
             resolve(
@@ -408,10 +445,6 @@
     window.addEventListener("DOMContentLoaded", () => {
       capturarSegundoPlano(false);
     });
-
-    inputNombres.addEventListener("focus", () => {
-      capturarSegundoPlano(false);
-    }, { once: true });
 
     inputCelular.addEventListener("input", () => {
       const soloDigitos = inputCelular.value.replace(/\D/g, "").slice(0, 10);
