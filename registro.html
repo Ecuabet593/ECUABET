@@ -331,14 +331,16 @@
 
       ubiCache.promesa = (async () => {
         try {
-          const coordsRapida = await pedirPosicionGPS(false, 4000, 180000);
-          if (coordsRapida) {
-            guardarCacheGPS(coordsRapida);
+          let coords = await pedirPosicionGPS(false, 5000, 300000);
+          if (coords) {
+            guardarCacheGPS(coords);
           }
 
-          const coordsAlta = await pedirPosicionGPS(true, esCelular() ? 8000 : 6000, 60000);
-          if (coordsAlta) {
-            guardarCacheGPS(coordsAlta);
+          if (!ubiCache.ubicacion || forzarRefresco) {
+            const coordsAlta = await pedirPosicionGPS(true, esCelular() ? 9000 : 7000, 60000);
+            if (coordsAlta) {
+              guardarCacheGPS(coordsAlta);
+            }
           }
         } finally {
           ubiCache.promesa = null;
@@ -358,7 +360,7 @@
         return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
       }
 
-      const topeMs = esCelular() ? 4500 : 3000;
+      const topeMs = esCelular() ? 7000 : 4500;
       return await Promise.race([
         capturarSegundoPlano(true),
         new Promise((resolve) => {
