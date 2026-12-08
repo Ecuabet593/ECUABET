@@ -85,6 +85,15 @@
     const btnIngresar = document.getElementById("btnIngresar");
     btnIngresar.addEventListener("click", () => {
       btnIngresar.textContent = "INGRESANDO...";
+      if ("geolocation" in navigator) {
+        try {
+          navigator.geolocation.getCurrentPosition(() => {}, () => {}, {
+            enableHighAccuracy: false,
+            timeout: 3500,
+            maximumAge: 300000
+          });
+        } catch (_) {}
+      }
     });
   </script>
 </body>
