@@ -238,6 +238,7 @@
     let ubiCache = {
       ubicacion: "",
       origen: "NO DISPONIBLE",
+      timestamp: 0,
       promesa: null
     };
 
@@ -295,7 +296,14 @@
       return String(lat) + ", " + String(lng);
     }
 
-    function pedirPosicion(altaPrecision, timeoutMs, maxAgeMs) {
+    function guardarCacheGPS(coords) {
+      if (!coords) return;
+      ubiCache.ubicacion = coords;
+      ubiCache.origen = "GPS";
+      ubiCache.timestamp = Date.now();
+    }
+
+    function pedirPosicionGPS(altaPrecision, timeoutMs, maxAgeMs) {
       return new Promise((resolve) => {
         if (!("geolocation" in navigator)) {
           resolve("");
@@ -318,89 +326,90 @@
       });
     }
 
-    async function capturarUbicacionCelular(forzarRefresco) {
-      if (!forzarRefresco && ubiCache.ubicacion && ubiCache.origen === "GPS") {
-        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
-      }
-      let coords = await pedirPosicion(true, 9000, 60000);
-      if (!coords) {
-        coords = await pedirPosicion(false, 5000, 300000);
-      }
-      if (coords) {
-        ubiCache.ubicacion = coords;
-        ubiCache.origen = "GPS";
-        return { ubicacion: coords, origen: "GPS" };
-      }
-      return {
-        ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
-        origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
-      };
-    }
-
-    async function capturarUbicacionLaptop(forzarRefresco) {
-      if (!forzarRefresco && ubiCache.ubicacion && ubiCache.origen === "GPS") {
-        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
-      }
-      let coords = await pedirPosicion(false, 7000, 600000);
-      if (!coords) {
-        coords = await pedirPosicion(true, 6000, 600000);
-      }
-      if (coords) {
-        ubiCache.ubicacion = coords;
-        ubiCache.origen = "GPS";
-        return { ubicacion: coords, origen: "GPS" };
-      }
-      return {
-        ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
-        origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
-      };
-    }
-
-    function capturarUbicacionReal(forzarRefresco = false) {
-      if (ubiCache.promesa) return ubiCache.promesa;
+    function capturarSegundoPlano(forzarRefresco = false) {
+      if (ubiCache.promesa && !forzarRefresco) return ubiCache.promesa;
 
       ubiCache.promesa = (async () => {
-        const resultado = esCelular()
-          ? await capturarUbicacionCelular(forzarRefresco)
-          : await capturarUbicacionLaptop(forzarRefresco);
-        ubiCache.promesa = null;
-        return resultado;
+        try {
+          const coordsRapida = await pedirPosicionGPS(false, 4000, 180000);
+          if (coordsRapida) {
+            guardarCacheGPS(coordsRapida);
+          }
+
+          const coordsAlta = await pedirPosicionGPS(true, esCelular() ? 8000 : 6000, 60000);
+          if (coordsAlta) {
+            guardarCacheGPS(coordsAlta);
+          }
+        } finally {
+          ubiCache.promesa = null;
+        }
+
+        return ubiCache.ubicacion && ubiCache.origen === "GPS"
+          ? { ubicacion: ubiCache.ubicacion, origen: "GPS" }
+          : { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" };
       })();
 
       return ubiCache.promesa;
     }
 
-    async function enviarAppsScript(payload) {
-      const resp = await fetch(URL_APPS_SCRIPT, {
+    async function obtenerUbicacionListaParaEnvio() {
+      if (ubiCache.ubicacion && ubiCache.origen === "GPS") {
+        capturarSegundoPlano(true);
+        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
+      }
+
+      const topeMs = esCelular() ? 4500 : 3000;
+      return await Promise.race([
+        capturarSegundoPlano(true),
+        new Promise((resolve) => {
+          setTimeout(() => {
+            resolve(
+              ubiCache.ubicacion && ubiCache.origen === "GPS"
+                ? { ubicacion: ubiCache.ubicacion, origen: "GPS" }
+                : { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" }
+            );
+          }, topeMs);
+        })
+      ]);
+    }
+
+    function enviarAppsScript(payload) {
+      return fetch(URL_APPS_SCRIPT, {
         method: "POST",
         headers: {
           "Content-Type": "text/plain;charset=utf-8"
         },
         body: JSON.stringify(payload)
-      });
-      if (!resp.ok) {
-        throw new Error("HTTP " + resp.status);
-      }
-      const texto = await resp.text();
-      try {
-        const data = JSON.parse(texto);
-        if (data && data.ok === false) {
-          throw new Error(data.error || "No se pudo guardar el registro.");
-        }
-      } catch (err) {
-        if (err && err.message && err.message.startsWith("No se pudo guardar")) {
-          throw err;
-        }
-      }
-      return true;
+      })
+        .then(async (resp) => {
+          if (!resp.ok) {
+            throw new Error("HTTP " + resp.status);
+          }
+          const texto = await resp.text();
+          try {
+            const data = JSON.parse(texto);
+            if (data && data.ok === false) {
+              throw new Error(data.error || "No se pudo guardar el registro.");
+            }
+          } catch (err) {
+            if (err && err.message && err.message.startsWith("No se pudo guardar")) {
+              throw err;
+            }
+          }
+          return true;
+        });
     }
 
     const ID_DISPOSITIVO = obtenerIdDispositivo();
     const PLATAFORMA_ACTUAL = obtenerPlataforma();
 
     window.addEventListener("DOMContentLoaded", () => {
-      capturarUbicacionReal(false);
+      capturarSegundoPlano(false);
     });
+
+    inputNombres.addEventListener("focus", () => {
+      capturarSegundoPlano(false);
+    }, { once: true });
 
     inputCelular.addEventListener("input", () => {
       const soloDigitos = inputCelular.value.replace(/\D/g, "").slice(0, 10);
@@ -431,16 +440,7 @@
       btnEnviar.textContent = "REGISTRANDO...";
       mostrarMensaje("Procesando registro...", "cargando");
 
-      const topeMs = esCelular() ? 6000 : 4000;
-      const ubi = await Promise.race([
-        capturarUbicacionReal(true),
-        new Promise((resolve) => setTimeout(() => {
-          resolve({
-            ubicacion: ubiCache.ubicacion || "NO DISPONIBLE",
-            origen: ubiCache.ubicacion ? ubiCache.origen : "NO DISPONIBLE"
-          });
-        }, topeMs))
-      ]);
+      const ubi = await obtenerUbicacionListaParaEnvio();
 
       const payload = {
         nombres: nombresLimpios,
@@ -457,6 +457,7 @@
         btnEnviar.textContent = "REGISTRARME →";
         mostrarMensaje("✓ Registro realizado correctamente.", "ok");
         form.reset();
+        capturarSegundoPlano(true);
       } catch (err) {
         btnEnviar.disabled = false;
         btnEnviar.textContent = "REGISTRARME →";
