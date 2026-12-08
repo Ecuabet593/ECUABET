@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Registro de Participante</title>
+  <title>Registro de Participante (Modo Diagnóstico)</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -163,6 +163,17 @@
     .estado-envio.error {
       color: #b91c1c;
     }
+    .diag-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background-color: #f4f4f5;
+      border: 1px solid #e4e4e7;
+      font-size: 0.72rem;
+      line-height: 1.35;
+      color: #27272a;
+      word-break: break-word;
+    }
     .pie-beneficios {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -217,6 +228,7 @@
         </div>
         <button type="submit" id="btnEnviar" class="btn-enviar">REGISTRARME →</button>
         <div id="mensaje" class="estado-envio"></div>
+        <div id="diagBox" class="diag-box">Diagnostico: iniciando...</div>
       </form>
     </div>
     <div class="pie-beneficios">
@@ -234,12 +246,14 @@
     const inputCelular = document.getElementById("celular");
     const btnEnviar = document.getElementById("btnEnviar");
     const mensajeEl = document.getElementById("mensaje");
+    const diagBoxEl = document.getElementById("diagBox");
 
     let ubiCache = {
       ubicacion: "",
       origen: "NO DISPONIBLE",
       timestamp: 0,
-      promesa: null
+      promesa: null,
+      ultimoDiag: null
     };
 
     function mostrarMensaje(texto, tipo) {
@@ -247,9 +261,34 @@
       mensajeEl.className = "estado-envio " + (tipo || "");
     }
 
+    function actualizarDiagBox(info) {
+      ubiCache.ultimoDiag = info;
+      console.log("[DIAG_GPS]", info);
+      if (diagBoxEl) {
+        diagBoxEl.textContent =
+          "perm=" + info.estadoPermiso +
+          " | etapa=" + info.etapa +
+          " | errCode=" + (info.errorCode ?? "none") +
+          " | errMsg=" + (info.errorMessage || "-") +
+          " | ms=" + info.ms +
+          " | webview=" + info.esWebView +
+          " | sec=" + info.secureContext;
+      }
+    }
+
     function esCelular() {
       const ua = navigator.userAgent || "";
       return /iphone|ipad|ipod|android|mobile/i.test(ua);
+    }
+
+    function detectarEntorno() {
+      const ua = navigator.userAgent || "";
+      const esWebView = /whatsapp|instagram|fbav|fban|line\/|tiktok|wv\b/i.test(ua);
+      const enIframe = window.self !== window.top;
+      return {
+        esWebView: esWebView || enIframe,
+        secureContext: Boolean(window.isSecureContext)
+      };
     }
 
     function obtenerIdDispositivo() {
@@ -300,10 +339,10 @@
       try {
         if (navigator.permissions && typeof navigator.permissions.query === "function") {
           const status = await navigator.permissions.query({ name: "geolocation" });
-          return status && status.state ? status.state : "prompt";
+          return status && status.state ? status.state : "unknown";
         }
       } catch (_) {}
-      return "prompt";
+      return "unsupported";
     }
 
     function guardarCacheGPS(coords) {
@@ -313,19 +352,51 @@
       ubiCache.timestamp = Date.now();
     }
 
-    function pedirPosicionGPS(altaPrecision, timeoutMs, maxAgeMs) {
+    function pedirPosicionGPSDetallada(altaPrecision, timeoutMs, maxAgeMs, etapa, estadoPermiso) {
+      const inicio = Date.now();
+      const env = detectarEntorno();
+
       return new Promise((resolve) => {
         if (!("geolocation" in navigator)) {
-          resolve("");
+          const diag = {
+            estadoPermiso,
+            etapa,
+            errorCode: "NO_GEO_API",
+            errorMessage: "geolocation no disponible",
+            ms: Date.now() - inicio,
+            ...env
+          };
+          actualizarDiagBox(diag);
+          resolve({ coords: "", diag });
           return;
         }
+
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            const coords = pos && pos.coords ? pos.coords : {};
-            resolve(formatearCoordsExactas(coords.latitude, coords.longitude));
+            const c = pos && pos.coords ? pos.coords : {};
+            const formateadas = formatearCoordsExactas(c.latitude, c.longitude);
+            const diag = {
+              estadoPermiso,
+              etapa,
+              errorCode: formateadas ? null : "INVALID_COORDS",
+              errorMessage: formateadas ? "OK" : "Coordenadas invalidas",
+              ms: Date.now() - inicio,
+              ...env
+            };
+            actualizarDiagBox(diag);
+            resolve({ coords: formateadas, diag });
           },
-          () => {
-            resolve("");
+          (err) => {
+            const diag = {
+              estadoPermiso,
+              etapa,
+              errorCode: err && typeof err.code !== "undefined" ? err.code : "UNKNOWN",
+              errorMessage: (err && err.message) || "Error desconocido",
+              ms: Date.now() - inicio,
+              ...env
+            };
+            actualizarDiagBox(diag);
+            resolve({ coords: "", diag });
           },
           {
             enableHighAccuracy: altaPrecision,
@@ -345,34 +416,55 @@
         Date.now() - ubiCache.timestamp < 180000;
 
       if (tieneCacheValida && !forzarRefresco) {
-        return Promise.resolve({ ubicacion: ubiCache.ubicacion, origen: "GPS" });
+        return Promise.resolve({
+          ubicacion: ubiCache.ubicacion,
+          origen: "GPS",
+          diag: ubiCache.ultimoDiag
+        });
       }
 
       ubiCache.promesa = (async () => {
+        const permState = await estadoPermisoGeolocalizacion();
+        let ultimoDiag = null;
+
         try {
-          const permState = await estadoPermisoGeolocalizacion();
           if (permState === "denied") {
             ubiCache.ubicacion = "";
             ubiCache.origen = "NO DISPONIBLE";
-            return { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" };
+            ultimoDiag = {
+              estadoPermiso: permState,
+              etapa: "permiso_denegado",
+              errorCode: 1,
+              errorMessage: "Permiso denegado en navegador/sitio",
+              ms: 0,
+              ...detectarEntorno()
+            };
+            actualizarDiagBox(ultimoDiag);
+            return { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE", diag: ultimoDiag };
           }
 
-          const coords = await pedirPosicionGPS(
+          const res1 = await pedirPosicionGPSDetallada(
             false,
             esCelular() ? 6000 : 5000,
-            180000
+            180000,
+            "rapida_lowAcc",
+            permState
           );
+          ultimoDiag = res1.diag;
 
-          if (coords) {
-            guardarCacheGPS(coords);
-          } else if (!ubiCache.ubicacion) {
-            const coordsAlta = await pedirPosicionGPS(
+          if (res1.coords) {
+            guardarCacheGPS(res1.coords);
+          } else {
+            const res2 = await pedirPosicionGPSDetallada(
               true,
               esCelular() ? 8000 : 6000,
-              60000
+              60000,
+              "alta_precision",
+              permState
             );
-            if (coordsAlta) {
-              guardarCacheGPS(coordsAlta);
+            ultimoDiag = res2.diag;
+            if (res2.coords) {
+              guardarCacheGPS(res2.coords);
             }
           }
         } finally {
@@ -380,8 +472,8 @@
         }
 
         return ubiCache.ubicacion && ubiCache.origen === "GPS"
-          ? { ubicacion: ubiCache.ubicacion, origen: "GPS" }
-          : { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" };
+          ? { ubicacion: ubiCache.ubicacion, origen: "GPS", diag: ultimoDiag }
+          : { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE", diag: ultimoDiag };
       })();
 
       return ubiCache.promesa;
@@ -394,7 +486,11 @@
         Date.now() - ubiCache.timestamp < 180000;
 
       if (tieneCacheValida) {
-        return { ubicacion: ubiCache.ubicacion, origen: "GPS" };
+        return {
+          ubicacion: ubiCache.ubicacion,
+          origen: "GPS",
+          diag: ubiCache.ultimoDiag
+        };
       }
 
       const topeMs = esCelular() ? 6500 : 4500;
@@ -402,11 +498,24 @@
         capturarSegundoPlano(false),
         new Promise((resolve) => {
           setTimeout(() => {
-            resolve(
-              ubiCache.ubicacion && ubiCache.origen === "GPS"
-                ? { ubicacion: ubiCache.ubicacion, origen: "GPS" }
-                : { ubicacion: "NO DISPONIBLE", origen: "NO DISPONIBLE" }
-            );
+            resolve({
+              ubicacion:
+                ubiCache.ubicacion && ubiCache.origen === "GPS"
+                  ? ubiCache.ubicacion
+                  : "NO DISPONIBLE",
+              origen:
+                ubiCache.ubicacion && ubiCache.origen === "GPS"
+                  ? "GPS"
+                  : "NO DISPONIBLE",
+              diag: ubiCache.ultimoDiag || {
+                estadoPermiso: "timeout_race",
+                etapa: "espera_envio",
+                errorCode: 3,
+                errorMessage: "Tiempo agotado al enviar",
+                ms: topeMs,
+                ...detectarEntorno()
+              }
+            });
           }, topeMs);
         })
       ]);
@@ -483,7 +592,8 @@
         idDispositivo: ID_DISPOSITIVO,
         ubicacion: ubi.ubicacion,
         origenUbicacion: ubi.origen,
-        plataforma: PLATAFORMA_ACTUAL
+        plataforma: PLATAFORMA_ACTUAL,
+        diagnosticoUbi: ubi.diag || null
       };
 
       try {
